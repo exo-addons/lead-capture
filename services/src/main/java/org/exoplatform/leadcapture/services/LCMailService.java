@@ -16,7 +16,14 @@ import org.exoplatform.services.mail.Message;
 
 public class LCMailService {
 
-  private static final Log           LOG = ExoLogger.getLogger(LCMailService.class);
+  /**
+   * Placeholder of a mail template replaced by the URL of the resource the lead
+   * asked for. Being a prefix of {@code $RESOURCE_NAME}, it also finds that
+   * placeholder, which is left unresolved in the same case.
+   */
+  public static final String         RESOURCE_PLACEHOLDER = "$RESOURCE";
+
+  private static final Log           LOG                  = ExoLogger.getLogger(LCMailService.class);
 
   private MailService                mailService;
 
@@ -45,12 +52,35 @@ public class LCMailService {
     return s;
   }
 
-  public void sendMail(String content, String subject, LeadEntity lead, String resource, String resourceName) throws Exception {
+  /**
+   * Sends a mail template's content to a lead.
+   *
+   * @param templateName the name of the mail template, for the logs
+   * @return {@code true} when the mail was handed to the {@link MailService},
+   *         {@code false} when it was not sent: mailing disabled, lead
+   *         suspended or outside the allowed domain, no sender, or a
+   *         {@value #RESOURCE_PLACEHOLDER} or {@code $RESOURCE_NAME}
+   *         placeholder with no resource to put in it
+   */
+  public boolean sendMail(String templateName,
+                          String content,
+                          String subject,
+                          LeadEntity lead,
+                          String resource,
+                          String resourceName) throws Exception {
     LeadCaptureSettings settings = leadCaptureSettingsService.getSettings();
     if (settings.isMailingEnabled()) {
       if (lead.getMarketingSuspended() == null || !lead.getMarketingSuspended()) {
         String allowedMailDomain = System.getProperty(ALLOWED_MAIL_DOMAIN);
         if (StringUtils.isEmpty(allowedMailDomain) || lead.getMail().contains(allowedMailDomain)) {
+          if (StringUtils.isBlank(resource)
+              && (StringUtils.contains(content, RESOURCE_PLACEHOLDER) || StringUtils.contains(subject, RESOURCE_PLACEHOLDER))) {
+            LOG.warn("Mail template {} not sent to lead {}: it uses {} or $RESOURCE_NAME and no resource was resolved for this mail",
+                     templateName,
+                     lead.getId(),
+                     RESOURCE_PLACEHOLDER);
+            return false;
+          }
           if (settings.getSenderMail() != null) {
             Message message = new Message();
             message.setFrom(settings.getSenderMail());
@@ -60,6 +90,7 @@ public class LCMailService {
             message.setSubject(StringCommonUtils.decodeSpecialCharToHTMLnumber(subject));
             message.setBody(getContentEmail(content, lead, resource, resourceName));
             mailService.sendMessage(message);
+            return true;
           } else {
             LOG.warn("Mail sender adress is not defined, cannot send mail to lead {}", lead.getId());
           }
@@ -73,6 +104,7 @@ public class LCMailService {
     } else {
       LOG.warn("Cannot send mail to lead{}, mailing disabled", lead.getId());
     }
+    return false;
   }
 
   public String getContentEmail(String content, LeadEntity lead, String resource, String resourceName) {

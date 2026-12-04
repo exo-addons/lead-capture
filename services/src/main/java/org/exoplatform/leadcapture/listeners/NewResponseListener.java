@@ -50,10 +50,6 @@ public class NewResponseListener extends Listener<LeadEntity, ResponseEntity> {
   @Override
   public void onEvent(Event<LeadEntity, ResponseEntity> event) throws Exception {
     LeadEntity lead = event.getSource();
-    String field = null;
-    String resourceUrl = null;
-    String resourceName = null;
-    ResourceEntity resource = null;
     ResponseEntity responseEntity = event.getData();
     try {
       saveComment(lead, responseEntity);
@@ -82,23 +78,35 @@ public class NewResponseListener extends Listener<LeadEntity, ResponseEntity> {
       if (mailTemplateDTO.getContents().size() > 0) {
         content = Utils.getContentForMail(mailTemplateDTO, lead);
         if (content != null) {
-          field = getField(template, responseEntity);
+          String resourceUrl = null;
+          String resourceName = null;
+          String field = getField(template, responseEntity);
           if (field != null) {
             if (!field.equals("")) {
               if (isResourceRequest(field)) {
-                resource = resourcesManagementService.getResourceUrlByPath(field);
+                ResourceEntity resource = resourcesManagementService.getResourceUrlByPath(field);
                 if(resource!=null){
                   resourceName=resource.getName();
                   resourceUrl=resource.getUrl();
+                } else {
+                  LOG.warn("No lead capture resource matches the value {} requested through the mail template {}",
+                           StringUtils.replaceChars(field, "\r\n", "__"),
+                           mailTemplateDTO.getName());
                 }
               }
             }
-            lcMailService.sendMail(content.getContent(), content.getSubject(), lead, resourceUrl, resourceName);
-            LOG.info("service=lead-capture operation=send_mail_to_lead parameters=\"lead_id:{},lead_name:{},mail_template_id:{},mail_template_name:{},reason: NewLead\"",
-                     lead.getId(),
-                     lead.getFirstName() + " " + lead.getLastName(),
-                     mailTemplateDTO.getId(),
-                     mailTemplateDTO.getName());
+            if (lcMailService.sendMail(mailTemplateDTO.getName(),
+                                      content.getContent(),
+                                      content.getSubject(),
+                                      lead,
+                                      resourceUrl,
+                                      resourceName)) {
+              LOG.info("service=lead-capture operation=send_mail_to_lead parameters=\"lead_id:{},lead_name:{},mail_template_id:{},mail_template_name:{},reason: NewLead\"",
+                       lead.getId(),
+                       lead.getFirstName() + " " + lead.getLastName(),
+                       mailTemplateDTO.getId(),
+                       mailTemplateDTO.getName());
+            }
           }
         }
       }

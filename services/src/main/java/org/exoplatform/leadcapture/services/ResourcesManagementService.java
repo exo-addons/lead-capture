@@ -2,6 +2,10 @@ package org.exoplatform.leadcapture.services;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+import org.apache.commons.lang3.StringUtils;
 
 import org.exoplatform.leadcapture.dao.ResourceDAO;
 import org.exoplatform.leadcapture.dto.ResourceDTO;
@@ -10,6 +14,8 @@ import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 
 public class ResourcesManagementService {
+
+  private static final Pattern URL_SCHEME_PATTERN = Pattern.compile("^[a-z][a-z0-9+.-]*://");
 
   private final Log   LOG = ExoLogger.getLogger(ResourcesManagementService.class);
 
@@ -51,14 +57,46 @@ public class ResourcesManagementService {
 
   }
 
+  /**
+   * Finds the resource a form response asks for. Both the value and the
+   * resource paths are compared without their URL scheme, leading
+   * {@code www.}, query string, fragment, surrounding slashes and case.
+   *
+   * @param path the value a form response holds for a resource, usually the URL
+   *          of the page the form was posted from
+   * @return the resource whose path is this value; failing that, the resource
+   *         with the longest path that ends this value, or that this value
+   *         ends, on a path segment boundary (a resource stored as a relative
+   *         path, a value holding only the page's slug); {@code null} when the
+   *         value is blank or no resource matches. A page never matches the
+   *         resource of its parent page or of a sibling page whose slug starts
+   *         like its own ({@code .../etude-de-cas/},
+   *         {@code .../etude-de-cas-anact-2024/} against
+   *         {@code .../etude-de-cas-anact/}).
+   */
   public ResourceEntity getResourceUrlByPath(String path) {
+    String requestedPath = normalizePath(path);
+    if (requestedPath.isEmpty()) {
+      return null;
+    }
     List<ResourceEntity> resourceEntities = resourceDAO.findAll();
+    if (resourceEntities == null) {
+      return null;
+    }
+    ResourceEntity closestResource = null;
+    int closestPathLength = 0;
     for (ResourceEntity resourceEntity : resourceEntities) {
-      if (resourceEntity.getPath().contains(path) || path.contains(resourceEntity.getPath())) {
+      String resourcePath = resourceEntity == null ? "" : normalizePath(resourceEntity.getPath());
+      if (resourcePath.equals(requestedPath)) {
         return resourceEntity;
       }
+      if (resourcePath.length() > closestPathLength
+          && (endsWithSegments(requestedPath, resourcePath) || endsWithSegments(resourcePath, requestedPath))) {
+        closestResource = resourceEntity;
+        closestPathLength = resourcePath.length();
+      }
     }
-    return null;
+    return closestResource;
   }
 
   public List<ResourceDTO> toResourceDtoList(List<ResourceEntity> resourceEntities) {
@@ -87,5 +125,23 @@ public class ResourcesManagementService {
     resourceEntity.setPath(resourceDTO.getPath());
     resourceEntity.setUrl(resourceDTO.getUrl());
     return resourceEntity;
+  }
+
+  private static String normalizePath(String path) {
+    if (StringUtils.isBlank(path)) {
+      return "";
+    }
+    String normalized = URL_SCHEME_PATTERN.matcher(path.trim().toLowerCase(Locale.ROOT)).replaceFirst("");
+    normalized = StringUtils.removeStart(StringUtils.stripStart(normalized, "/"), "www.");
+    int queryOrFragmentIndex = StringUtils.indexOfAny(normalized, '?', '#');
+    if (queryOrFragmentIndex >= 0) {
+      normalized = normalized.substring(0, queryOrFragmentIndex);
+    }
+    return StringUtils.strip(normalized, "/");
+  }
+
+  private static boolean endsWithSegments(String path, String lastSegments) {
+    return path.endsWith(lastSegments)
+        && (path.length() == lastSegments.length() || path.charAt(path.length() - lastSegments.length() - 1) == '/');
   }
 }
