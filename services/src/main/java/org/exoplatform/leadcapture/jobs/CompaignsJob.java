@@ -60,8 +60,13 @@ public class CompaignsJob implements Job {
                       if (mailTemplateDTO.getContents().size() > 0) {
 
                         content = Utils.getContentForMail(mailTemplateDTO, leadEntity);
-                        if (content != null) {
-                          lcMailService.sendMail(content.getContent(), content.getSubject(), leadEntity, null, null);
+                        if (content != null
+                            && lcMailService.sendMail(mailTemplateDTO.getName(),
+                                                      content.getContent(),
+                                                      content.getSubject(),
+                                                      leadEntity,
+                                                      null,
+                                                      null)) {
                           LOG.info("service=lead-capture operation=send_mail_to_lead parameters=\"lead_id:{},lead_name:{},mail_template_id:{},mail_template_name:{},reason: compaign\"",
                                    leadEntity.getId(),
                                    leadEntity.getFirstName() + " " + leadEntity.getLastName(),
