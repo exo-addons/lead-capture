@@ -2,6 +2,12 @@ package org.exoplatform.leadcapture.test.dao;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
 
 import org.junit.Test;
 
@@ -10,6 +16,16 @@ import org.exoplatform.leadcapture.entity.LeadEntity;
 import org.exoplatform.leadcapture.test.BaseLeadManagementTest;
 
 public class LeadDAOTest extends BaseLeadManagementTest {
+
+  private static final long   ONE_DAY                      = 24L * 60 * 60 * 1000;
+
+  private static final String UNSUPPORTED_SORT_ATTRIBUTE = "Unsupported lead sort attribute";
+
+  /**
+   * Closes the quote of a filter value and adds a predicate that is true for
+   * every lead, while matching no lead when it is handled as a plain value.
+   */
+  private static final String TAUTOLOGY = "nomatch' or lead.id > 0 or lead.mail = 'nomatch";
 
   protected String userName = "root";
 
@@ -30,6 +46,218 @@ public class LeadDAOTest extends BaseLeadManagementTest {
     newLead();
     entity = leadDAO.getLeadByMail(mail);
     assertNotNull(entity);
+  }
+
+  @Test
+  public void searchTermIsHandledAsAValue() {
+    newLead();
+    assertNoLeadMatches(TAUTOLOGY, null, null, null, null);
+  }
+
+  @Test
+  public void statusFilterIsHandledAsAValue() {
+    newLead();
+    assertNoLeadMatches(null, TAUTOLOGY, null, null, null);
+  }
+
+  @Test
+  public void ownerFilterIsHandledAsAValue() {
+    newLead();
+    assertNoLeadMatches(null, null, TAUTOLOGY, null, null);
+  }
+
+  @Test
+  public void captureMethodFilterIsHandledAsAValue() {
+    newLead();
+    assertNoLeadMatches(null, null, null, TAUTOLOGY, null);
+  }
+
+  @Test
+  public void zoneFilterIsHandledAsAValue() {
+    newLead();
+    assertNoLeadMatches(null, null, null, null, TAUTOLOGY);
+  }
+
+  @Test
+  public void searchTermWithAQuoteFindsTheLead() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    newLead("brien@a.test", "Pat", "O'Brien", "Acme", "France");
+    newLead("other@a.test", "Sam", "Other", "Globex", "Spain");
+
+    List<LeadEntity> leads = search(leadDAO, "O'Brien");
+
+    assertEquals(1, leads.size());
+    assertEquals("brien@a.test", leads.get(0).getMail());
+    assertEquals(1, leadDAO.countLeads("O'Brien", null, null, null, null, null, null, 0, 0, false));
+  }
+
+  @Test
+  public void searchTermIsMatchedAgainstEachSearchedColumn() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    newLead("a@a.test", "Alice", "Zed", "Acme", "France");
+    newLead("b@b.test", "Bob", "Young", "Globex", "Spain");
+
+    assertEquals("a@a.test", onlyMail(search(leadDAO, "ALICE")));
+    assertEquals("b@b.test", onlyMail(search(leadDAO, "young")));
+    assertEquals("a@a.test", onlyMail(search(leadDAO, "a@a.t")));
+    assertEquals("b@b.test", onlyMail(search(leadDAO, "spain")));
+    assertEquals("a@a.test", onlyMail(search(leadDAO, "acme")));
+    assertEquals(2, search(leadDAO, "e").size());
+    assertEquals(2, leadDAO.countLeads("e", null, null, null, null, null, null, 0, 0, false));
+  }
+
+  @Test
+  public void boundFiltersSelectTheLeadsTheyDescribe() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    String yesterday = formatDay(new Date(System.currentTimeMillis() - ONE_DAY));
+    String tomorrow = formatDay(new Date(System.currentTimeMillis() + ONE_DAY));
+    status = "Open";
+    assignee = "root";
+    captureMethod = "web";
+    geographiqueZone = "EMEA";
+    LeadEntity lead = newLead("a@a.test", "Alice", "Zed", "Acme", "France");
+    lead.setUsersNumber("50");
+    leadDAO.update(lead);
+    newLeadWith("b@b.test", "Closed", "john", "mail", "APAC");
+
+    assertFilters(leadDAO, 1, "Open", "root", "web", yesterday, tomorrow, "EMEA", 40, 60);
+    assertFilters(leadDAO, 0, "Closed", "root", "web", yesterday, tomorrow, "EMEA", 40, 60);
+    assertFilters(leadDAO, 0, "Open", "john", "web", yesterday, tomorrow, "EMEA", 40, 60);
+    assertFilters(leadDAO, 0, "Open", "root", "mail", yesterday, tomorrow, "EMEA", 40, 60);
+    assertFilters(leadDAO, 0, "Open", "root", "web", tomorrow, tomorrow, "EMEA", 40, 60);
+    assertFilters(leadDAO, 0, "Open", "root", "web", yesterday, yesterday, "EMEA", 40, 60);
+    assertFilters(leadDAO, 0, "Open", "root", "web", yesterday, tomorrow, "APAC", 40, 60);
+    assertFilters(leadDAO, 0, "Open", "root", "web", yesterday, tomorrow, "EMEA", 60, 60);
+    assertFilters(leadDAO, 0, "Open", "root", "web", yesterday, tomorrow, "EMEA", 40, 40);
+  }
+
+  @Test
+  public void activeStatusFilterExcludesInactiveLeads() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    newLeadWith("a@a.test", "Open", "root", "web", "EMEA");
+    newLeadWith("b@b.test", "Recycled", "root", "web", "EMEA");
+    newLeadWith("c@c.test", "Duplicate", "root", "web", "EMEA");
+
+    List<LeadEntity> leads = leadDAO.getLeads(null, "active", null, null, null, null, null, 0, 0, false, 0, 10, null, false);
+
+    assertEquals("a@a.test", onlyMail(leads));
+    assertEquals(1, leadDAO.countLeads(null, "active", null, null, null, null, null, 0, 0, false));
+  }
+
+  @Test
+  public void notAssignedFilterKeepsTheLeadsWithoutOwner() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    newLeadWith("a@a.test", "Open", "root", "web", "EMEA");
+    LeadEntity unassigned = newLeadWith("b@b.test", "Open", "root", "web", "EMEA");
+    unassigned.setAssignee(null);
+    leadDAO.update(unassigned);
+
+    List<LeadEntity> leads = leadDAO.getLeads(null, null, null, null, null, null, null, 0, 0, true, 0, 10, null, false);
+
+    assertEquals("b@b.test", onlyMail(leads));
+    assertEquals(1, leadDAO.countLeads(null, null, null, null, null, null, null, 0, 0, true));
+  }
+
+  @Test
+  public void leadsAreSortedByTheRequestedAttribute() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    newLead("a@a.test", "Alice", "Zed", "Acme", "France");
+    newLead("b@b.test", "Bob", "Young", "Globex", "Spain");
+
+    assertEquals("a@a.test", sorted(leadDAO, "company", false).get(0).getMail());
+    assertEquals("b@b.test", sorted(leadDAO, "company", true).get(0).getMail());
+    assertEquals("b@b.test", sorted(leadDAO, null, false).get(0).getMail());
+  }
+
+  /**
+   * A sort value that is valid in the statement once concatenated (it only
+   * changes the order) is refused by the allow-list, with its own message.
+   */
+  @Test
+  public void sortAttributeOutsideTheLeadModelIsRefused() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    newLead();
+
+    IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                                                    () -> sorted(leadDAO, "mail DESC, lead.id", false));
+    assertEquals(UNSUPPORTED_SORT_ATTRIBUTE, refused.getMessage());
+  }
+
+  /**
+   * The query engine also refuses an unknown attribute by itself, with another
+   * message: the allow-list's message tells that the value never reached it.
+   */
+  @Test
+  public void unknownSortAttributeIsRefusedByTheAllowList() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    newLead();
+
+    IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                                                    () -> sorted(leadDAO, "noSuchAttribute", false));
+    assertEquals(UNSUPPORTED_SORT_ATTRIBUTE, refused.getMessage());
+  }
+
+  private void assertNoLeadMatches(String search, String status, String owner, String captureMethod, String zone) {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    assertEquals(1, leadDAO.countLeads(null, null, null, null, null, null, null, 0, 0, false));
+
+    List<LeadEntity> leads = leadDAO.getLeads(search, status, owner, captureMethod, null, null, zone, 0, 0, false, 0, 10, null, false);
+    long count = leadDAO.countLeads(search, status, owner, captureMethod, null, null, zone, 0, 0, false);
+
+    assertTrue(leads.isEmpty());
+    assertEquals(0, count);
+  }
+
+  private void assertFilters(LeadDAO leadDAO,
+                             int expected,
+                             String status,
+                             String owner,
+                             String captureMethod,
+                             String from,
+                             String to,
+                             String zone,
+                             int min,
+                             int max) {
+    List<LeadEntity> leads = leadDAO.getLeads(null, status, owner, captureMethod, from, to, zone, min, max, false, 0, 10, null, false);
+    assertEquals(expected, leads.size());
+    assertEquals(expected, leadDAO.countLeads(null, status, owner, captureMethod, from, to, zone, min, max, false));
+    if (expected == 1) {
+      assertEquals("a@a.test", leads.get(0).getMail());
+    }
+  }
+
+  private List<LeadEntity> search(LeadDAO leadDAO, String search) {
+    return leadDAO.getLeads(search, null, null, null, null, null, null, 0, 0, false, 0, 10, null, false);
+  }
+
+  private List<LeadEntity> sorted(LeadDAO leadDAO, String sortBy, boolean sortDesc) {
+    return leadDAO.getLeads(null, null, null, null, null, null, null, 0, 0, false, 0, 10, sortBy, sortDesc);
+  }
+
+  private String onlyMail(List<LeadEntity> leads) {
+    assertEquals(1, leads.size());
+    return leads.get(0).getMail();
+  }
+
+  private String formatDay(Date date) {
+    return new SimpleDateFormat("yyyy-MM-dd").format(date);
+  }
+
+  private LeadEntity newLead(String mail, String firstName, String lastName, String company, String country) {
+    this.mail = mail;
+    this.firstName = firstName;
+    this.lastName = lastName;
+    this.company = company;
+    this.inferredCountry = country;
+    return newLead();
+  }
+
+  private LeadEntity newLeadWith(String mail, String status, String assignee, String captureMethod, String zone) {
+    this.status = status;
+    this.assignee = assignee;
+    this.captureMethod = captureMethod;
+    this.geographiqueZone = zone;
+    return newLead(mail, firstName, lastName, company, inferredCountry);
   }
 
 }
