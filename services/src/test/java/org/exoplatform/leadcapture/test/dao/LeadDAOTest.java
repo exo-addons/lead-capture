@@ -6,6 +6,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.text.SimpleDateFormat;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 
@@ -131,6 +132,48 @@ public class LeadDAOTest extends BaseLeadManagementTest {
     assertFilters(leadDAO, 0, "Open", "root", "web", yesterday, tomorrow, "EMEA", 40, 40);
   }
 
+  /**
+   * A search term narrows the other filters: a lead matching the term is still
+   * excluded by a status or an owner it does not have.
+   */
+  @Test
+  public void searchTermCombinedWithAFilterKeepsThatFilter() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    newLeadWith("a@a.test", "Open", "root", "web", "EMEA");
+    newLeadWith("b@b.test", "Closed", "john", "web", "EMEA");
+
+    List<LeadEntity> byStatus = leadDAO.getLeads("b@b.test", "Open", null, null, null, null, null, 0, 0, false, 0, 10, null, false);
+    assertTrue(byStatus.isEmpty());
+    assertEquals(0, leadDAO.countLeads("b@b.test", "Open", null, null, null, null, null, 0, 0, false));
+
+    List<LeadEntity> byOwner = leadDAO.getLeads("b@b.test", null, "root", null, null, null, null, 0, 0, false, 0, 10, null, false);
+    assertTrue(byOwner.isEmpty());
+    assertEquals(0, leadDAO.countLeads("b@b.test", null, "root", null, null, null, null, 0, 0, false));
+
+    assertEquals("a@a.test", onlyMail(leadDAO.getLeads(".test", "Open", null, null, null, null, null, 0, 0, false, 0, 10, null, false)));
+    assertEquals(1, leadDAO.countLeads(".test", null, "root", null, null, null, null, 0, 0, false));
+  }
+
+  /**
+   * The {@code to} bound covers its whole day: a lead created that day after
+   * midnight is selected, one created the next day is not.
+   */
+  @Test
+  public void toBoundIncludesTheWholeDay() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    LeadEntity sameDay = newLead("a@a.test", "Alice", "Zed", "Acme", "France");
+    sameDay.setCreatedDate(at(2026, Calendar.MARCH, 10, 23, 30));
+    leadDAO.update(sameDay);
+    LeadEntity nextDay = newLead("b@b.test", "Bob", "Young", "Globex", "Spain");
+    nextDay.setCreatedDate(at(2026, Calendar.MARCH, 11, 0, 30));
+    leadDAO.update(nextDay);
+
+    List<LeadEntity> leads = leadDAO.getLeads(null, null, null, null, "2026-03-10", "2026-03-10", null, 0, 0, false, 0, 10, null, false);
+
+    assertEquals("a@a.test", onlyMail(leads));
+    assertEquals(1, leadDAO.countLeads(null, null, null, null, "2026-03-10", "2026-03-10", null, 0, 0, false));
+  }
+
   @Test
   public void activeStatusFilterExcludesInactiveLeads() {
     LeadDAO leadDAO = getService(LeadDAO.class);
@@ -237,6 +280,13 @@ public class LeadDAOTest extends BaseLeadManagementTest {
   private String onlyMail(List<LeadEntity> leads) {
     assertEquals(1, leads.size());
     return leads.get(0).getMail();
+  }
+
+  private Date at(int year, int month, int day, int hour, int minute) {
+    Calendar calendar = Calendar.getInstance();
+    calendar.clear();
+    calendar.set(year, month, day, hour, minute);
+    return calendar.getTime();
   }
 
   private String formatDay(Date date) {

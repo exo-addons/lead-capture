@@ -147,9 +147,9 @@ public class LeadDAO extends GenericDAOJPAImpl<LeadEntity, Long> {
     StringBuilder where = new StringBuilder(" where ");
     if (StringUtils.isNotEmpty(search)) {
       parameters.put("search", "%" + search.toLowerCase() + "%");
-      where.append(" lower(lead.firstName) LIKE :search or lower(lead.lastName) LIKE :search")
+      where.append(" (lower(lead.firstName) LIKE :search or lower(lead.lastName) LIKE :search")
            .append(" or lower(lead.mail) LIKE :search or lower(lead.country) LIKE :search")
-           .append(" or lower(lead.company) LIKE :search");
+           .append(" or lower(lead.company) LIKE :search)");
       where.append(" and ");
     }
     if (StringUtils.isNotEmpty(status)) {
@@ -207,7 +207,8 @@ public class LeadDAO extends GenericDAOJPAImpl<LeadEntity, Long> {
         cal.set(Calendar.MINUTE, 59);
         cal.set(Calendar.SECOND, 59);
         cal.set(Calendar.HOUR_OF_DAY, 23);
-        parameters.put("toDate", toDate);
+        cal.set(Calendar.MILLISECOND, 999);
+        parameters.put("toDate", cal.getTime());
         where.append(" lead.createdDate <= :toDate");
         where.append(" and ");
       } catch (Exception e) {
