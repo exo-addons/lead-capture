@@ -210,6 +210,33 @@ public class LeadsManagementRestTest {
     assertEquals(Response.Status.OK.getStatusCode(), rest.add(null, "token", formInfoOf(allowed)).getStatus());
   }
 
+  @Test
+  public void preflightAnswersTheCaptureHeadersOfTheSettings() throws Exception {
+    Response response = rest.allowCORS(null);
+
+    assertEquals(Response.Status.OK.getStatusCode(), response.getStatus());
+    assertEquals("https://www.example.com", response.getMetadata().getFirst("Access-Control-Allow-Origin"));
+    assertEquals("*", response.getMetadata().getFirst("Access-Control-Allow-Headers"));
+    assertEquals("POST", response.getMetadata().getFirst("Access-Control-Request-Method"));
+    assertTrue("a preflight is not an incident", logs.events().isEmpty());
+  }
+
+  /**
+   * The allowed origin comes from the settings: when they cannot be read the
+   * preflight answers no header at all.
+   */
+  @Test
+  public void failedPreflightAnswersNoBodyAndNoCorsHeader() throws Exception {
+    rest = new LeadsManagementRest(leadsManagementService, failingSettings());
+
+    Response response = rest.allowCORS(null);
+
+    assertEquals(Response.Status.INTERNAL_SERVER_ERROR.getStatusCode(), response.getStatus());
+    assertNull(response.getEntity());
+    assertTrue("no header: " + response.getMetadata(), response.getMetadata().isEmpty());
+    assertLoggedOnceWithItsCause("answer the lead capture preflight");
+  }
+
   /**
    * The endpoints check the mail of a lead before looking it up in the
    * blacklists, so the guard on a missing mail is only reached by a direct call.
@@ -279,6 +306,7 @@ public class LeadsManagementRestTest {
     task.setFormattedDueDate(Utils.taskFormatter.format(new Date()));
     Map<String, Call> endpoints = new LinkedHashMap<>();
     endpoints.put("getLead", () -> rest.getLead(null, ID));
+    endpoints.put("allowCORS", () -> new LeadsManagementRest(leadsManagementService, failingSettings()).allowCORS(null));
     endpoints.put("add", () -> rest.add(null, "token", formInfo));
     endpoints.put("addWithFailingSettings",
                   () -> new LeadsManagementRest(leadsManagementService, failingSettings()).add(null, "token", formInfo));

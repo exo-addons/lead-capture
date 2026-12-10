@@ -58,12 +58,17 @@ public class LeadsManagementRest implements ResourceContainer {
   @OPTIONS
   @Path("leads")
   public Response allowCORS(@Context UriInfo uriInfo) throws Exception {
-    LeadCaptureSettings settings = leadCaptureSettingsService.getSettings();
-    Response.ResponseBuilder response = Response.ok();
-    response.header("Access-Control-Allow-Origin", settings.getAllowedCaptureSourceDomain());
-    response.header("Access-Control-Allow-Headers", "*");
-    response.header("Access-Control-Request-Method", "POST");
-    return response.build();
+    try {
+      LeadCaptureSettings settings = leadCaptureSettingsService.getSettings();
+      Response.ResponseBuilder response = Response.ok();
+      response.header("Access-Control-Allow-Origin", settings.getAllowedCaptureSourceDomain());
+      response.header("Access-Control-Allow-Headers", "*");
+      response.header("Access-Control-Request-Method", "POST");
+      return response.build();
+    } catch (Exception e) {
+      LOG.error("An error occured when trying to answer the lead capture preflight", e);
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
+    }
   }
 
   @GET
