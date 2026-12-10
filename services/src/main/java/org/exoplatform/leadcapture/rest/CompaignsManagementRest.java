@@ -82,7 +82,7 @@ public class CompaignsManagementRest implements ResourceContainer {
       return Response.ok("Compaign deleted").build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to delete Compaign {}", id, e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 

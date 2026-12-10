@@ -684,6 +684,9 @@ export default {
                     if (sort === "formattedCreatedDate") {
                         sort = "createdDate"
                     }
+                    if (sort === "inferredCountry") {
+                        sort = "country"
+                    }
                     if (sortDesc.length > 0) {
                         desc = sortDesc[0]
                     }

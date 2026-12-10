@@ -145,6 +145,30 @@ public class LeadsManagementTest extends BaseLeadManagementTest {
     assertEquals("a@a.test", leads.getLeads().get(0).getMail());
   }
 
+  /**
+   * The Country column of the list sorts on the {@code country} attribute: the
+   * leads answered carry their country, in country order.
+   */
+  @Test
+  public void getLeadsSortedByCountryAnswersInCountryOrder() {
+    LeadsManagementService leadsManagementService = getService(LeadsManagementService.class);
+    mail = "a@a.test";
+    inferredCountry = "Spain";
+    newLead();
+    mail = "b@b.test";
+    inferredCountry = "France";
+    newLead();
+    mail = "c@c.test";
+    inferredCountry = "Italy";
+    newLead();
+
+    LeadsAccessList ascending = leadsManagementService.getLeads(null, null, null, null, null, null, null, 0, 0, false, "country", false, 1, 10, null);
+    LeadsAccessList descending = leadsManagementService.getLeads(null, null, null, null, null, null, null, 0, 0, false, "country", true, 1, 10, null);
+
+    assertEquals(List.of("France", "Italy", "Spain"), countries(ascending));
+    assertEquals(List.of("Spain", "Italy", "France"), countries(descending));
+  }
+
   @Test
   public void getResponses() {
     LeadsManagementService leadsManagementService = getService(LeadsManagementService.class);
@@ -261,6 +285,10 @@ public class LeadsManagementTest extends BaseLeadManagementTest {
     ResponseDTO responseDTO = newResponseDTO();
     ResponseEntity responseEntity = leadsManagementService.toResponseEntity(responseDTO);
     compareResponseResult(responseEntity, responseDTO);
+  }
+
+  private List<String> countries(LeadsAccessList leads) {
+    return leads.getLeads().stream().map(LeadDTO::getInferredCountry).toList();
   }
 
 }

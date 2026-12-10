@@ -220,6 +220,21 @@ public class LeadDAOTest extends BaseLeadManagementTest {
   }
 
   /**
+   * The Country column of the list sorts on the {@code country} attribute of the
+   * lead: the list answers in country order, in both directions.
+   */
+  @Test
+  public void leadsAreSortedByCountry() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    newLead("a@a.test", "Alice", "Zed", "Acme", "Spain");
+    newLead("b@b.test", "Bob", "Young", "Globex", "France");
+    newLead("c@c.test", "Cy", "Xi", "Initech", "Italy");
+
+    assertEquals(List.of("b@b.test", "c@c.test", "a@a.test"), mails(sorted(leadDAO, "country", false)));
+    assertEquals(List.of("a@a.test", "c@c.test", "b@b.test"), mails(sorted(leadDAO, "country", true)));
+  }
+
+  /**
    * A sort value that is valid in the statement once concatenated (it only
    * changes the order) is refused by the allow-list, with its own message.
    */
@@ -367,6 +382,10 @@ public class LeadDAOTest extends BaseLeadManagementTest {
 
   private List<LeadEntity> sorted(LeadDAO leadDAO, String sortBy, boolean sortDesc) {
     return leadDAO.getLeads(null, null, null, null, null, null, null, 0, 0, false, 0, 10, sortBy, sortDesc);
+  }
+
+  private List<String> mails(List<LeadEntity> leads) {
+    return leads.stream().map(LeadEntity::getMail).toList();
   }
 
   private String onlyMail(List<LeadEntity> leads) {

@@ -192,9 +192,7 @@ export default {
                     this.backToList();
                 })
                 .catch((result) => {
-                    result.text().then((body) => {
-                        this.displayErrorMessage(body);
-                    });
+                    this.displayRequestError(result);
                 });
         },
 
@@ -229,9 +227,7 @@ export default {
                 .catch((result) => {
                     this.confirmDialog = false;
                     this.initialize();
-                    result.text().then((body) => {
-                        this.displayErrorMessage(body);
-                    });
+                    this.displayRequestError(result);
                 });
         },
 
@@ -258,9 +254,7 @@ export default {
                 })
                 .catch((result) => {
                     this.initialize();
-                    result.text().then((body) => {
-                        this.displayErrorMessage(body);
-                    });
+                    this.displayRequestError(result);
                 });
 
             this.backToList();
@@ -274,6 +268,16 @@ export default {
             this.alert = true;
             setTimeout(() => (this.alert = false), 5000);
             this.editedItem = this.defaultItem;
+        },
+        displayRequestError(response) {
+            const genericError = this.$t('exoplatform.LeadCapture.leadManagement.genericError') || 'An error occurred, please try again later';
+            if (response && response.status < 500 && typeof response.text === 'function') {
+                response.text().then((body) => {
+                    this.displayErrorMessage(body || genericError);
+                });
+            } else {
+                this.displayErrorMessage(genericError);
+            }
         },
         displayErrorMessage(message) {
             this.isUpdating = false;
