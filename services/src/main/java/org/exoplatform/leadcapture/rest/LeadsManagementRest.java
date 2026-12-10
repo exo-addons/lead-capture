@@ -124,6 +124,15 @@ public class LeadsManagementRest implements ResourceContainer {
   @Consumes(MediaType.APPLICATION_JSON)
   @Path("leads")
   public Response add(@Context UriInfo uriInfo, @HeaderParam("token") String headerToken, FormInfo lead) throws Exception {
+    try {
+      return captureLead(headerToken, lead);
+    } catch (Exception e) {
+      LOG.error("An error occured when trying to capture a lead", e);
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
+    }
+  }
+
+  private Response captureLead(String headerToken, FormInfo lead) {
     LeadCaptureSettings settings = leadCaptureSettingsService.getSettings();
     String captureToken = settings.getCaptureToken();
     if (headerToken == null) {

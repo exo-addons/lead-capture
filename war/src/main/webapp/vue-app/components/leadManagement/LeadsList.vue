@@ -716,6 +716,9 @@ export default {
 
                     })
                     .catch((error) => {
+                        if (!this.showDetails) {
+                            this.showTable = true
+                        }
                         this.loading = false
                         this.displayRequestError(error)
                         resolve({

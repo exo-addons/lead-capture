@@ -280,6 +280,10 @@ public class LeadsManagementRestTest {
     Map<String, Call> endpoints = new LinkedHashMap<>();
     endpoints.put("getLead", () -> rest.getLead(null, ID));
     endpoints.put("add", () -> rest.add(null, "token", formInfo));
+    endpoints.put("addWithFailingSettings",
+                  () -> new LeadsManagementRest(leadsManagementService, failingSettings()).add(null, "token", formInfo));
+    endpoints.put("addWithFailingLaterSettingsRead",
+                  () -> new LeadsManagementRest(leadsManagementService, settingsFailingAfterTheFirstRead()).add(null, "token", formInfo));
     endpoints.put("deleteLead", () -> rest.deleteLead(null, ID));
     endpoints.put("deleteLeads", () -> rest.deleteLeads(null, List.of(ID)));
     endpoints.put("update", () -> rest.update(null, ID, lead));
@@ -334,6 +338,15 @@ public class LeadsManagementRestTest {
   private LeadCaptureSettingsService failingSettings() {
     LeadCaptureSettingsService settingsService = mock(LeadCaptureSettingsService.class);
     when(settingsService.getSettings()).thenThrow(new IllegalStateException(INTERNAL_DETAIL));
+    return settingsService;
+  }
+
+  private LeadCaptureSettingsService settingsFailingAfterTheFirstRead() {
+    LeadCaptureSettings settings = new LeadCaptureSettings();
+    settings.setCaptureEnabled(true);
+    settings.setCaptureToken("token");
+    LeadCaptureSettingsService settingsService = mock(LeadCaptureSettingsService.class);
+    when(settingsService.getSettings()).thenReturn(settings).thenThrow(new IllegalStateException(INTERNAL_DETAIL));
     return settingsService;
   }
 

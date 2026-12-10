@@ -598,12 +598,7 @@ public class LeadsManagementService {
   }
 
   public TaskDto getTask(long taskId) throws Exception {
-    try {
-      return taskService.getTask(taskId);
-    } catch (EntityNotFoundException e) {
-      LOG.error("Cannot get Task", e);
-      throw e;
-    }
+    return taskService.getTask(taskId);
   }
 
   public JSONObject addTaskComment(long taskId, String username, String comment) throws Exception {
