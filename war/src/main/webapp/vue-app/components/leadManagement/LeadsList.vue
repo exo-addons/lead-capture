@@ -694,7 +694,12 @@ export default {
                 fetch(`/portal/rest/leadcapture/leadsmanagement/leads?search=${this.search}&status=${this.selectedStatus}&method=${this.selectedMethod}&owner=${owner}&notassigned=${this.notassigned}&from=${this.fromDate}&to=${this.toDate}&zone=${this.selectedGeoZone}&min=${this.userNumberMin}&max=${this.userNumberMax}&sortby=${sort}&sortdesc=${desc}&page=${page_}&limit=${itemsPerPage_}&export=${toExport}`, {
                         credentials: 'include',
                     })
-                    .then((resp) => resp.json())
+                    .then((resp) => {
+                        if (!resp.ok) {
+                            throw resp
+                        }
+                        return resp.json()
+                    })
                     .then((resp) => {
                         //this.leadList = resp.
                         // this.allLeads = resp
@@ -709,6 +714,14 @@ export default {
                             total,
                         })
 
+                    })
+                    .catch((error) => {
+                        this.loading = false
+                        this.displayRequestError(error)
+                        resolve({
+                            items: toExport ? [] : this.leadList,
+                            total: this.totalLeads,
+                        })
                     })
             });
 
