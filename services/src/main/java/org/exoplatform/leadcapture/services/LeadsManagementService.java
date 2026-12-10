@@ -361,7 +361,7 @@ public class LeadsManagementService {
                                                       offset,
                                                       limit,
                                                       sortBy,
-                                                      sortDesc);
+                                                      Boolean.TRUE.equals(sortDesc));
     Long leadsTotalNumber = leadDAO.countLeads(search, status, owner, captureMethod, from, to, zone, min, max, notassigned);
     if (leadsEntities != null) {
       if (export != null && export) {
