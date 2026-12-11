@@ -622,7 +622,11 @@ export default {
             const genericError = this.$t('exoplatform.LeadCapture.leadManagement.genericError') || 'An error occurred, please try again later';
             if (response && response.status < 500 && typeof response.text === 'function') {
                 response.text().then((body) => {
-                    this.displayErrorMessage(body || genericError);
+                    if (body === 'leads.sort.unsupported') {
+                        this.displayErrorMessage(this.$t('exoplatform.LeadCapture.leadManagement.sortUnsupported', genericError));
+                    } else {
+                        this.displayErrorMessage(body || genericError);
+                    }
                 });
             } else {
                 this.displayErrorMessage(genericError);
