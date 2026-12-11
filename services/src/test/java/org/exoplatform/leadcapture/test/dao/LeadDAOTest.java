@@ -140,6 +140,27 @@ public class LeadDAOTest extends BaseLeadManagementTest {
   }
 
   /**
+   * A minimum or a maximum users number is a filter on its own: used with no
+   * other filter, it still narrows the list and its count.
+   */
+  @Test
+  public void usersNumberAloneNarrowsTheLeads() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    LeadEntity smaller = newLead("small@a.test", "Sue", "Small", "Acme", "France");
+    smaller.setUsersNumber("40");
+    leadDAO.update(smaller);
+    LeadEntity larger = newLead("large@a.test", "Leo", "Large", "Globex", "Spain");
+    larger.setUsersNumber("70");
+    leadDAO.update(larger);
+
+    assertEquals("large@a.test", onlyMail(leadDAO.getLeads(null, null, null, null, null, null, null, 50, 0, false, 0, 10, null, false)));
+    assertEquals(1, leadDAO.countLeads(null, null, null, null, null, null, null, 50, 0, false));
+    assertEquals("small@a.test", onlyMail(leadDAO.getLeads(null, null, null, null, null, null, null, 0, 50, false, 0, 10, null, false)));
+    assertEquals(1, leadDAO.countLeads(null, null, null, null, null, null, null, 0, 50, false));
+    assertEquals(2, leadDAO.countLeads(null, null, null, null, null, null, null, 0, 0, false));
+  }
+
+  /**
    * A search term narrows the other filters: a lead matching the term is still
    * excluded by a status or an owner it does not have.
    */

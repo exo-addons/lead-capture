@@ -147,7 +147,7 @@ public class LeadDAO extends GenericDAOJPAImpl<LeadEntity, Long> {
                                   Boolean notassigned) {
     if (StringUtils.isEmpty(search) && StringUtils.isEmpty(status) && StringUtils.isEmpty(owner)
         && StringUtils.isEmpty(captureMethod) && StringUtils.isEmpty(from) && StringUtils.isEmpty(to)
-        && StringUtils.isEmpty(zone) && !Boolean.TRUE.equals(notassigned)) {
+        && StringUtils.isEmpty(zone) && min <= 0 && max <= 0 && !Boolean.TRUE.equals(notassigned)) {
       return "";
     }
     StringBuilder where = new StringBuilder(WHERE_KEYWORD);
