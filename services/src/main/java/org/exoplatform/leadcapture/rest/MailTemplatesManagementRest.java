@@ -83,7 +83,7 @@ public class MailTemplatesManagementRest implements ResourceContainer {
       return Response.status(Response.Status.OK).entity("Mail template deleted").build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to delete template {}", id, e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 

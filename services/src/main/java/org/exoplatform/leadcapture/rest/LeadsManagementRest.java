@@ -22,6 +22,7 @@ import org.json.JSONObject;
 import org.exoplatform.leadcapture.Utils;
 import org.exoplatform.leadcapture.entity.LeadEntity;
 import org.exoplatform.leadcapture.entity.ResponseEntity;
+import org.exoplatform.leadcapture.exception.UnsupportedLeadSortException;
 import org.exoplatform.leadcapture.services.LeadCaptureSettingsService;
 import org.exoplatform.leadcapture.services.LeadsManagementService;
 import org.exoplatform.services.log.ExoLogger;
@@ -37,6 +38,8 @@ import org.exoplatform.task.exception.EntityNotFoundException;
 @Produces(MediaType.APPLICATION_JSON)
 
 public class LeadsManagementRest implements ResourceContainer {
+
+  private static final String        UNSUPPORTED_SORT_CODE = "leads.sort.unsupported";
 
   private final Log                  LOG                 = ExoLogger.getLogger(LeadsManagementRest.class);
 
@@ -55,12 +58,17 @@ public class LeadsManagementRest implements ResourceContainer {
   @OPTIONS
   @Path("leads")
   public Response allowCORS(@Context UriInfo uriInfo) throws Exception {
-    LeadCaptureSettings settings = leadCaptureSettingsService.getSettings();
-    Response.ResponseBuilder response = Response.ok();
-    response.header("Access-Control-Allow-Origin", settings.getAllowedCaptureSourceDomain());
-    response.header("Access-Control-Allow-Headers", "*");
-    response.header("Access-Control-Request-Method", "POST");
-    return response.build();
+    try {
+      LeadCaptureSettings settings = leadCaptureSettingsService.getSettings();
+      Response.ResponseBuilder response = Response.ok();
+      response.header("Access-Control-Allow-Origin", settings.getAllowedCaptureSourceDomain());
+      response.header("Access-Control-Allow-Headers", "*");
+      response.header("Access-Control-Request-Method", "POST");
+      return response.build();
+    } catch (Exception e) {
+      LOG.error("An error occured when trying to answer the lead capture preflight", e);
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
+    }
   }
 
   @GET
@@ -91,6 +99,9 @@ public class LeadsManagementRest implements ResourceContainer {
 
       LeadsAccessList leads = leadsManagementService.getLeads(search, status, owner, captureMethod, from, to, zone, min, max, notassigned, sortBy, sortDesc, page, limit, export);
       return Response.ok(leads).build();
+    } catch (UnsupportedLeadSortException e) {
+      LOG.warn("Leads list request refused: {}", e.getMessage());
+      return Response.status(Response.Status.BAD_REQUEST).entity(UNSUPPORTED_SORT_CODE).build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to get leads list", e);
       return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity("Internal server error").build();
@@ -109,8 +120,8 @@ public class LeadsManagementRest implements ResourceContainer {
     try {
       return Response.ok(leadsManagementService.toLeadDto(leadsManagementService.getLeadbyId(id))).build();
     } catch (Exception e) {
-      LOG.error("An error occured when trying to get leads list", e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      LOG.error("An error occured when trying to get lead {}", id, e);
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 
@@ -118,6 +129,15 @@ public class LeadsManagementRest implements ResourceContainer {
   @Consumes(MediaType.APPLICATION_JSON)
   @Path("leads")
   public Response add(@Context UriInfo uriInfo, @HeaderParam("token") String headerToken, FormInfo lead) throws Exception {
+    try {
+      return captureLead(headerToken, lead);
+    } catch (Exception e) {
+      LOG.error("An error occured when trying to capture a lead", e);
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
+    }
+  }
+
+  private Response captureLead(String headerToken, FormInfo lead) {
     LeadCaptureSettings settings = leadCaptureSettingsService.getSettings();
     String captureToken = settings.getCaptureToken();
     if (headerToken == null) {
@@ -171,7 +191,6 @@ public class LeadsManagementRest implements ResourceContainer {
                 e);
       return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
                      .header("Access-Control-Allow-Origin", settings.getAllowedCaptureSourceDomain())
-                     .entity(e.getMessage())
                      .build();
     }
   }
@@ -195,7 +214,7 @@ public class LeadsManagementRest implements ResourceContainer {
       return Response.status(Response.Status.OK).entity("lead deleted").build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to delete lead {}", id, e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 
@@ -223,7 +242,7 @@ public class LeadsManagementRest implements ResourceContainer {
           return Response.status(Response.Status.OK).entity("leads deleted").build();
       } catch (Exception e) {
       LOG.error("An error occured when trying to delete leads ", e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 
@@ -285,7 +304,7 @@ public class LeadsManagementRest implements ResourceContainer {
       return Response.status(Response.Status.OK).entity("lead assigned").build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to assign lead {} to {}", lead.getId(), lead.getAssignee(), e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 
@@ -304,7 +323,7 @@ public class LeadsManagementRest implements ResourceContainer {
       return Response.status(Response.Status.OK).entity(leadsManagementService.toLeadDto(leadEntity)).build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to update lead {} status to {}", lead.getId(), lead.getStatus(), e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 
@@ -327,7 +346,7 @@ public class LeadsManagementRest implements ResourceContainer {
       return Response.status(Response.Status.OK).entity(leadsManagementService.toLeadDto(leadEntity)).build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to reset Task", e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 
@@ -344,7 +363,7 @@ public class LeadsManagementRest implements ResourceContainer {
       return Response.ok(leadsManagementService.getResponses(id).toString()).build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to get responses for lead {}", id, e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
   @GET
@@ -359,8 +378,8 @@ public class LeadsManagementRest implements ResourceContainer {
     try {
       return Response.ok(leadsManagementService.getTimeLine(id).toString()).build();
     } catch (Exception e) {
-      LOG.error("An error occured when trying to get responses for lead {}", id, e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      LOG.error("An error occured when trying to get timeline for lead {}", id, e);
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 
@@ -378,7 +397,7 @@ public class LeadsManagementRest implements ResourceContainer {
       return Response.ok(leadsManagementService.createPersonalTask(task)).build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to add personal task", e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 
@@ -394,7 +413,7 @@ public class LeadsManagementRest implements ResourceContainer {
       return Response.ok(leadsManagementService.updatePersonalTask(task)).build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to update personal task", e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 
@@ -411,7 +430,7 @@ public class LeadsManagementRest implements ResourceContainer {
       return Response.ok(leadsManagementService.getPersonalTasks(id, sourceIdentity.getRemoteId())).build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to get user  tasks", e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 
@@ -427,7 +446,7 @@ public class LeadsManagementRest implements ResourceContainer {
       return Response.ok(leadsManagementService.addTaskComment(taskId, sourceIdentity.getRemoteId(), comment).toString()).build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to add comment to task {}", taskId, e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 
@@ -444,7 +463,7 @@ public class LeadsManagementRest implements ResourceContainer {
       return Response.ok(leadsManagementService.getTaskComments(taskId).toString()).build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to get task {} comments", taskId, e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 
@@ -460,11 +479,11 @@ public class LeadsManagementRest implements ResourceContainer {
     try {
       return Response.ok(leadsManagementService.getTask(taskId)).build();
     } catch (EntityNotFoundException e) {
-      LOG.error("task {} not found", taskId, e);
-      return Response.status(Response.Status.NOT_FOUND).entity(e.getMessage()).build();
+      LOG.debug("task {} not found", taskId);
+      return Response.status(Response.Status.NOT_FOUND).build();
     }catch (Exception e) {
       LOG.error("An error occured when trying to get task {}", taskId, e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 
@@ -489,7 +508,7 @@ public class LeadsManagementRest implements ResourceContainer {
       return Response.ok(marketersList.toString()).build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to get marketers list", e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 
@@ -501,28 +520,28 @@ public class LeadsManagementRest implements ResourceContainer {
     String companyBlackList = settings.getCompaniesBlackList();
     if (StringUtils.isNotEmpty(mailBlackList)) {
       for (String mail_ : mailBlackList.split(FIELDS_DELIMITER)) {
-        if (lead.getMail().contains(mail_)) {
+        if (StringUtils.contains(lead.getMail(), mail_)) {
           return true;
         }
       }
     }
     if (StringUtils.isNotEmpty(firstNameBlackList)) {
       for (String fName : firstNameBlackList.split(FIELDS_DELIMITER)) {
-        if (lead.getFirstName().equals(fName)) {
+        if (StringUtils.equals(lead.getFirstName(), fName)) {
           return true;
         }
       }
     }
     if (StringUtils.isNotEmpty(lastNameBlackList)) {
       for (String lName : lastNameBlackList.split(FIELDS_DELIMITER)) {
-        if (lead.getLastName().equals(lName)) {
+        if (StringUtils.equals(lead.getLastName(), lName)) {
           return true;
         }
       }
     }
     if (StringUtils.isNotEmpty(companyBlackList)) {
       for (String company : companyBlackList.split(FIELDS_DELIMITER)) {
-        if (lead.getCompany().equals(company)) {
+        if (StringUtils.equals(lead.getCompany(), company)) {
           return true;
         }
       }
@@ -568,7 +587,6 @@ public class LeadsManagementRest implements ResourceContainer {
       LOG.error("An error occured when trying to import leads", e);
       return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
                      .header("Access-Control-Allow-Origin", settings.getAllowedCaptureSourceDomain())
-                     .entity(e.getMessage())
                      .build();
     }
   }
@@ -608,8 +626,8 @@ public class LeadsManagementRest implements ResourceContainer {
       }
       return Response.ok(leadsList).build();
     } catch (Exception e) {
-      LOG.error("An error occured when trying to get leads list", e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      LOG.error("An error occured when trying to export leads", e);
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 
@@ -642,8 +660,8 @@ public class LeadsManagementRest implements ResourceContainer {
       return Response.status(Response.Status.OK).entity("lead added").build();
 
     } catch (Exception e) {
-      LOG.error("An error occured when trying to synchronise lead {}", lead.getFirstName() + " " + lead.getLastName(), e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      LOG.error("An error occured when trying to create lead {}", lead.getFirstName() + " " + lead.getLastName(), e);
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 
@@ -663,7 +681,7 @@ public class LeadsManagementRest implements ResourceContainer {
 
     } catch (Exception e) {
       LOG.error("An error occured when trying to update methodes lead",  e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
   @POST
@@ -682,7 +700,7 @@ public class LeadsManagementRest implements ResourceContainer {
 
     } catch (Exception e) {
       LOG.error("An error occured when trying to update geo zone of leads",  e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 

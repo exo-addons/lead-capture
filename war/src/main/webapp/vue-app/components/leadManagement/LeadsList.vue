@@ -480,9 +480,7 @@ export default {
                 })
                 .catch((result) => {
                     this.initialize();
-                    result.text().then((body) => {
-                        this.displayErrorMessage(body);
-                    });
+                    this.displayRequestError(result);
                 });
         },
         delete_(item) {
@@ -508,9 +506,7 @@ export default {
                 .catch((result) => {
                     this.confirmDialog = false;
                     this.initialize();
-                    result.text().then((body) => {
-                        this.displayErrorMessage(body);
-                    });
+                    this.displayRequestError(result);
                 });
         },
 
@@ -546,9 +542,7 @@ export default {
                 })
                 .catch((result) => {
                     this.initialize();
-                    result.text().then((body) => {
-                        this.displayErrorMessage(body);
-                    });
+                    this.displayRequestError(result);
                 });
 
             this.close();
@@ -611,9 +605,7 @@ export default {
                 })
                 .catch((result) => {
                     this.initialize();
-                    result.text().then((body) => {
-                        this.displayErrorMessage(body);
-                    });
+                    this.displayRequestError(result);
                 });
 
         },
@@ -625,6 +617,20 @@ export default {
             this.alert = true;
             setTimeout(() => (this.alert = false), 5000);
             this.editedItem = this.defaultItem;
+        },
+        displayRequestError(response) {
+            const genericError = this.$t('exoplatform.LeadCapture.leadManagement.genericError') || 'An error occurred, please try again later';
+            if (response && response.status < 500 && typeof response.text === 'function') {
+                response.text().then((body) => {
+                    if (body === 'leads.sort.unsupported') {
+                        this.displayErrorMessage(this.$t('exoplatform.LeadCapture.leadManagement.sortUnsupported', genericError));
+                    } else {
+                        this.displayErrorMessage(body || genericError);
+                    }
+                });
+            } else {
+                this.displayErrorMessage(genericError);
+            }
         },
         displayErrorMessage(message) {
             this.isUpdating = false;
@@ -682,6 +688,9 @@ export default {
                     if (sort === "formattedCreatedDate") {
                         sort = "createdDate"
                     }
+                    if (sort === "inferredCountry") {
+                        sort = "country"
+                    }
                     if (sortDesc.length > 0) {
                         desc = sortDesc[0]
                     }
@@ -689,7 +698,12 @@ export default {
                 fetch(`/portal/rest/leadcapture/leadsmanagement/leads?search=${this.search}&status=${this.selectedStatus}&method=${this.selectedMethod}&owner=${owner}&notassigned=${this.notassigned}&from=${this.fromDate}&to=${this.toDate}&zone=${this.selectedGeoZone}&min=${this.userNumberMin}&max=${this.userNumberMax}&sortby=${sort}&sortdesc=${desc}&page=${page_}&limit=${itemsPerPage_}&export=${toExport}`, {
                         credentials: 'include',
                     })
-                    .then((resp) => resp.json())
+                    .then((resp) => {
+                        if (!resp.ok) {
+                            throw resp
+                        }
+                        return resp.json()
+                    })
                     .then((resp) => {
                         //this.leadList = resp.
                         // this.allLeads = resp
@@ -704,6 +718,17 @@ export default {
                             total,
                         })
 
+                    })
+                    .catch((error) => {
+                        if (!this.showDetails) {
+                            this.showTable = true
+                        }
+                        this.loading = false
+                        this.displayRequestError(error)
+                        resolve({
+                            items: toExport ? [] : this.leadList,
+                            total: this.totalLeads,
+                        })
                     })
             });
 

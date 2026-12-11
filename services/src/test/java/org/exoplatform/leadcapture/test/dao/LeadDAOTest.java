@@ -1,9 +1,11 @@
 package org.exoplatform.leadcapture.test.dao;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
 
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -14,7 +16,12 @@ import org.junit.Test;
 
 import org.exoplatform.leadcapture.dao.LeadDAO;
 import org.exoplatform.leadcapture.entity.LeadEntity;
+import org.exoplatform.leadcapture.exception.UnsupportedLeadSortException;
 import org.exoplatform.leadcapture.test.BaseLeadManagementTest;
+import org.exoplatform.leadcapture.test.LogCapture;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 
 public class LeadDAOTest extends BaseLeadManagementTest {
 
@@ -133,6 +140,27 @@ public class LeadDAOTest extends BaseLeadManagementTest {
   }
 
   /**
+   * A minimum or a maximum users number is a filter on its own: used with no
+   * other filter, it still narrows the list and its count.
+   */
+  @Test
+  public void usersNumberAloneNarrowsTheLeads() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    LeadEntity smaller = newLead("small@a.test", "Sue", "Small", "Acme", "France");
+    smaller.setUsersNumber("40");
+    leadDAO.update(smaller);
+    LeadEntity larger = newLead("large@a.test", "Leo", "Large", "Globex", "Spain");
+    larger.setUsersNumber("70");
+    leadDAO.update(larger);
+
+    assertEquals("large@a.test", onlyMail(leadDAO.getLeads(null, null, null, null, null, null, null, 50, 0, false, 0, 10, null, false)));
+    assertEquals(1, leadDAO.countLeads(null, null, null, null, null, null, null, 50, 0, false));
+    assertEquals("small@a.test", onlyMail(leadDAO.getLeads(null, null, null, null, null, null, null, 0, 50, false, 0, 10, null, false)));
+    assertEquals(1, leadDAO.countLeads(null, null, null, null, null, null, null, 0, 50, false));
+    assertEquals(2, leadDAO.countLeads(null, null, null, null, null, null, null, 0, 0, false));
+  }
+
+  /**
    * A search term narrows the other filters: a lead matching the term is still
    * excluded by a status or an owner it does not have.
    */
@@ -213,6 +241,21 @@ public class LeadDAOTest extends BaseLeadManagementTest {
   }
 
   /**
+   * The Country column of the list sorts on the {@code country} attribute of the
+   * lead: the list answers in country order, in both directions.
+   */
+  @Test
+  public void leadsAreSortedByCountry() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    newLead("a@a.test", "Alice", "Zed", "Acme", "Spain");
+    newLead("b@b.test", "Bob", "Young", "Globex", "France");
+    newLead("c@c.test", "Cy", "Xi", "Initech", "Italy");
+
+    assertEquals(List.of("b@b.test", "c@c.test", "a@a.test"), mails(sorted(leadDAO, "country", false)));
+    assertEquals(List.of("a@a.test", "c@c.test", "b@b.test"), mails(sorted(leadDAO, "country", true)));
+  }
+
+  /**
    * A sort value that is valid in the statement once concatenated (it only
    * changes the order) is refused by the allow-list, with its own message.
    */
@@ -221,7 +264,7 @@ public class LeadDAOTest extends BaseLeadManagementTest {
     LeadDAO leadDAO = getService(LeadDAO.class);
     newLead();
 
-    IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+    IllegalArgumentException refused = assertThrows(UnsupportedLeadSortException.class,
                                                     () -> sorted(leadDAO, "mail DESC, lead.id", false));
     assertEquals(UNSUPPORTED_SORT_ATTRIBUTE, refused.getMessage());
   }
@@ -238,6 +281,91 @@ public class LeadDAOTest extends BaseLeadManagementTest {
     IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
                                                     () -> sorted(leadDAO, "noSuchAttribute", false));
     assertEquals(UNSUPPORTED_SORT_ATTRIBUTE, refused.getMessage());
+  }
+
+  /**
+   * A refused sort attribute is an error of the request: the DAO leaves it to
+   * its caller to report and writes nothing itself.
+   */
+  @Test
+  public void refusedSortAttributeIsNotLoggedByTheDao() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    newLead();
+
+    try (LogCapture logs = new LogCapture(LeadDAO.class)) {
+      assertThrows(IllegalArgumentException.class, () -> sorted(leadDAO, "noSuchAttribute", false));
+
+      assertTrue(logs.events().isEmpty());
+    }
+  }
+
+  /**
+   * A failure of the leads query itself is logged once, with its cause, as a
+   * failure to get leads.
+   */
+  @Test
+  public void failedLeadsQueryIsLoggedAsAFailureToGetLeads() {
+    LeadDAO leadDAO = mock(LeadDAO.class, invocation -> {
+      if ("getEntityManager".equals(invocation.getMethod().getName())) {
+        throw new IllegalStateException("database unavailable");
+      }
+      return invocation.callRealMethod();
+    });
+
+    try (LogCapture logs = new LogCapture(LeadDAO.class)) {
+      assertThrows(IllegalStateException.class, () -> sorted(leadDAO, null, false));
+
+      List<ILoggingEvent> events = logs.events();
+      assertEquals(1, events.size());
+      assertEquals(Level.WARN, events.get(0).getLevel());
+      assertNotNull(events.get(0).getThrowableProxy());
+      String message = events.get(0).getFormattedMessage();
+      assertTrue(message, message.contains("get leads with offset = 0 and limit = 10"));
+      assertFalse(message, message.contains("scores"));
+    }
+  }
+
+  /**
+   * A request without the {@code notassigned} parameter reaches the DAO with a
+   * null value, which means that the filter is off.
+   */
+  @Test
+  public void missingNotAssignedFilterMeansFalse() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    newLeadWith("a@a.test", "Open", "root", "web", "EMEA");
+    LeadEntity unassigned = newLeadWith("b@b.test", "Open", "root", "web", "EMEA");
+    unassigned.setAssignee(null);
+    leadDAO.update(unassigned);
+
+    List<LeadEntity> leads = leadDAO.getLeads(null, null, null, null, null, null, null, 0, 0, null, 0, 10, null, false);
+
+    assertEquals(2, leads.size());
+    assertEquals(2, leadDAO.countLeads(null, null, null, null, null, null, null, 0, 0, null));
+
+    List<LeadEntity> openLeads = leadDAO.getLeads(null, "Open", null, null, null, null, null, 0, 0, null, 0, 10, null, false);
+
+    assertEquals(2, openLeads.size());
+    assertEquals(2, leadDAO.countLeads(null, "Open", null, null, null, null, null, 0, 0, null));
+  }
+
+  /**
+   * A date that cannot be parsed is not applied as a filter. When it is the only
+   * filter of the request, no predicate is left and the leads are listed as
+   * they are without a filter.
+   */
+  @Test
+  public void unparsableDateAsTheOnlyFilterListsTheLeads() {
+    LeadDAO leadDAO = getService(LeadDAO.class);
+    newLead("a@a.test", "Alice", "Zed", "Acme", "France");
+    newLead("b@b.test", "Bob", "Young", "Globex", "Spain");
+
+    List<LeadEntity> unparsableFrom = leadDAO.getLeads(null, null, null, null, "not a date", null, null, 0, 0, false, 0, 10, null, false);
+    List<LeadEntity> unparsableTo = leadDAO.getLeads(null, null, null, null, null, "not a date", null, 0, 0, false, 0, 10, null, false);
+
+    assertEquals(2, unparsableFrom.size());
+    assertEquals(2, unparsableTo.size());
+    assertEquals(2, leadDAO.countLeads(null, null, null, null, "not a date", null, null, 0, 0, false));
+    assertEquals(2, leadDAO.countLeads(null, null, null, null, null, "not a date", null, 0, 0, false));
   }
 
   private void assertNoLeadMatches(String search, String status, String owner, String captureMethod, String zone) {
@@ -275,6 +403,10 @@ public class LeadDAOTest extends BaseLeadManagementTest {
 
   private List<LeadEntity> sorted(LeadDAO leadDAO, String sortBy, boolean sortDesc) {
     return leadDAO.getLeads(null, null, null, null, null, null, null, 0, 0, false, 0, 10, sortBy, sortDesc);
+  }
+
+  private List<String> mails(List<LeadEntity> leads) {
+    return leads.stream().map(LeadEntity::getMail).toList();
   }
 
   private String onlyMail(List<LeadEntity> leads) {

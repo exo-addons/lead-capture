@@ -221,9 +221,7 @@ export default {
                 })
                 .catch((result) => {
                     this.initialize();
-                    result.text().then((body) => {
-                        this.displayErrorMessage(body);
-                    });
+                    this.displayRequestError(result);
                 });
         },
 
@@ -247,9 +245,7 @@ export default {
                 })
                 .catch((result) => {
                     this.initialize();
-                    result.text().then((body) => {
-                        this.displayErrorMessage(body);
-                    });
+                    this.displayRequestError(result);
                 });
         },
 
@@ -276,9 +272,7 @@ export default {
                 .catch((result) => {
                     this.confirmDialog = false;
                     this.initialize();
-                    result.text().then((body) => {
-                        this.displayErrorMessage(body);
-                    });
+                    this.displayRequestError(result);
                 });
         },
 
@@ -288,6 +282,16 @@ export default {
             this.alertIcon = 'uiIconSuccess';
             this.alert = true;
             setTimeout(() => (this.alert = false), 5000);
+        },
+        displayRequestError(response) {
+            const genericError = this.$t('exoplatform.LeadCapture.leadManagement.genericError') || 'An error occurred, please try again later';
+            if (response && response.status < 500 && typeof response.text === 'function') {
+                response.text().then((body) => {
+                    this.displayErrorMessage(body || genericError);
+                });
+            } else {
+                this.displayErrorMessage(genericError);
+            }
         },
         displayErrorMessage(message) {
             this.isUpdating = false;

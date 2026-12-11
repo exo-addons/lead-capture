@@ -82,7 +82,7 @@ public class ResoucesManagementRest implements ResourceContainer {
       return Response.ok("Resource deleted").build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to delete Resource {}", id, e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+      return Response.status(Response.Status.INTERNAL_SERVER_ERROR).build();
     }
   }
 

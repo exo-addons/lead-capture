@@ -13,6 +13,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import org.exoplatform.commons.persistence.impl.GenericDAOJPAImpl;
 import org.exoplatform.leadcapture.entity.LeadEntity;
+import org.exoplatform.leadcapture.exception.UnsupportedLeadSortException;
 import org.exoplatform.services.log.ExoLogger;
 import org.exoplatform.services.log.Log;
 
@@ -22,7 +23,9 @@ import jakarta.persistence.metamodel.SingularAttribute;
 
 public class LeadDAO extends GenericDAOJPAImpl<LeadEntity, Long> {
 
-  private static final Log LOG = ExoLogger.getLogger(LeadDAO.class);
+  private static final Log    LOG           = ExoLogger.getLogger(LeadDAO.class);
+
+  private static final String WHERE_KEYWORD = " where ";
 
   public List<LeadEntity> getLeads(String search,
                                    String status,
@@ -38,12 +41,15 @@ public class LeadDAO extends GenericDAOJPAImpl<LeadEntity, Long> {
                                    int limit,
                                    String sortBy,
                                    boolean sortDesc) {
-
+    // A refused sort attribute is an error of the request, reported by the
+    // caller: it is checked before the try block, which logs failures of the
+    // query itself.
+    String orderByClause = buildOrderByClause(sortBy, sortDesc);
     try {
       Map<String, Object> parameters = new HashMap<>();
       String queryString = "SELECT lead FROM LeadEntity lead"
           + buildWhereClause(parameters, search, status, owner, captureMethod, from, to, zone, min, max, notassigned)
-          + buildOrderByClause(sortBy, sortDesc);
+          + orderByClause;
       TypedQuery<LeadEntity> query = getEntityManager().createQuery(queryString, LeadEntity.class);
       parameters.forEach((name, value) -> query.setParameter(name, value));
       if (offset >= 0 && limit > 0) {
@@ -51,7 +57,7 @@ public class LeadDAO extends GenericDAOJPAImpl<LeadEntity, Long> {
       }
       return query.getResultList();
     } catch (Exception e) {
-      LOG.warn("Exception while attempting to get scores with offset = '" + offset + "' and limit = '" + limit + "'.", e);
+      LOG.warn("Exception while attempting to get leads with offset = {} and limit = {}.", offset, limit, e);
       throw e;
     }
   }
@@ -141,10 +147,10 @@ public class LeadDAO extends GenericDAOJPAImpl<LeadEntity, Long> {
                                   Boolean notassigned) {
     if (StringUtils.isEmpty(search) && StringUtils.isEmpty(status) && StringUtils.isEmpty(owner)
         && StringUtils.isEmpty(captureMethod) && StringUtils.isEmpty(from) && StringUtils.isEmpty(to)
-        && StringUtils.isEmpty(zone) && !notassigned) {
+        && StringUtils.isEmpty(zone) && min <= 0 && max <= 0 && !Boolean.TRUE.equals(notassigned)) {
       return "";
     }
-    StringBuilder where = new StringBuilder(" where ");
+    StringBuilder where = new StringBuilder(WHERE_KEYWORD);
     if (StringUtils.isNotEmpty(search)) {
       parameters.put("search", "%" + search.toLowerCase() + "%");
       where.append(" (lower(lead.firstName) LIKE :search or lower(lead.lastName) LIKE :search")
@@ -215,14 +221,16 @@ public class LeadDAO extends GenericDAOJPAImpl<LeadEntity, Long> {
         LOG.error("Cannot parse from date, the to date filer will not applied to get th list of leads");
       }
     }
-    if (notassigned) {
+    if (Boolean.TRUE.equals(notassigned)) {
       where.append(" lead.assignee is null");
     }
     String clause = where.toString();
     if (clause.endsWith(" and ")) {
       clause = clause.substring(0, clause.length() - 5);
     }
-    return clause;
+    // Every filter of the request may have been refused (a date that cannot be
+    // parsed): no predicate is left, so no where keyword either.
+    return WHERE_KEYWORD.equals(clause) ? "" : clause;
   }
 
   /**
@@ -231,7 +239,7 @@ public class LeadDAO extends GenericDAOJPAImpl<LeadEntity, Long> {
    * {@link LeadEntity} and only the attribute name taken from the entity model
    * reaches the statement.
    *
-   * @throws IllegalArgumentException when the requested attribute is not a
+   * @throws UnsupportedLeadSortException when the requested attribute is not a
    *           sortable attribute of {@link LeadEntity}
    */
   private String buildOrderByClause(String sortBy, boolean sortDesc) {
@@ -245,7 +253,7 @@ public class LeadDAO extends GenericDAOJPAImpl<LeadEntity, Long> {
                                          .map(SingularAttribute::getName)
                                          .filter(sortBy::equals)
                                          .findFirst()
-                                         .orElseThrow(() -> new IllegalArgumentException("Unsupported lead sort attribute"));
+                                         .orElseThrow(UnsupportedLeadSortException::new);
     return " ORDER BY lead." + attribute + (sortDesc ? " DESC" : " ASC");
   }
 
