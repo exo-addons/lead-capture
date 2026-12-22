@@ -393,7 +393,7 @@ public class LeadsManagementRest implements ResourceContainer {
     }
     try {
       task.setUserId(sourceIdentity.getRemoteId());
-      task.setDueDate(taskFormatter.parse(task.getFormattedDueDate()));
+      task.setDueDate(parseTaskDate(task.getFormattedDueDate()));
       return Response.ok(leadsManagementService.createPersonalTask(task)).build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to add personal task", e);

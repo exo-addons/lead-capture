@@ -1,6 +1,6 @@
 package org.exoplatform.leadcapture.dto;
 
-import static org.exoplatform.leadcapture.Utils.taskFormatter;
+import static org.exoplatform.leadcapture.Utils.formatTaskDate;
 
 import java.io.Serializable;
 import java.util.Date;
@@ -20,7 +20,7 @@ public class PersonalTask implements Serializable {
     this.title = title;
     this.dueDate = dueDate;
     this.completed = completed;
-    this.formattedDueDate = taskFormatter.format(dueDate);
+    this.formattedDueDate = formatTaskDate(dueDate);
   }
 
   private Long    id               = null;
