@@ -303,7 +303,7 @@ public class LeadsManagementRestTest {
     formInfo.setLead(capturedLead);
     PersonalTask task = new PersonalTask();
     task.setId(ID);
-    task.setFormattedDueDate(Utils.taskFormatter.format(new Date()));
+    task.setFormattedDueDate(Utils.formatTaskDate(new Date()));
     Map<String, Call> endpoints = new LinkedHashMap<>();
     endpoints.put("getLead", () -> rest.getLead(null, ID));
     endpoints.put("allowCORS", () -> new LeadsManagementRest(leadsManagementService, failingSettings()).allowCORS(null));
