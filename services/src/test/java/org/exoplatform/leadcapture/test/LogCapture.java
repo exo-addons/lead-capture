@@ -27,9 +27,9 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 
 /**
- * Collects what a class logs at WARN or above while a test runs, so that the
- * test can assert how many records an operation writes, at which level, and
- * whether each carries a stack trace.
+ * Collects what a logger writes while a test runs, at WARN or above unless the
+ * test gives another level, so that the test can assert how many records an
+ * operation writes, at which level, and what each one holds.
  */
 public class LogCapture implements AutoCloseable {
 
@@ -40,9 +40,16 @@ public class LogCapture implements AutoCloseable {
   private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
 
   public LogCapture(Class<?> source) {
-    this.logger = (Logger) LoggerFactory.getLogger(source);
+    this(source.getName(), Level.WARN);
+  }
+
+  /**
+   * Collects what a logger and its children log at the given level or above.
+   */
+  public LogCapture(String loggerName, Level level) {
+    this.logger = (Logger) LoggerFactory.getLogger(loggerName);
     this.previousLevel = logger.getLevel();
-    logger.setLevel(Level.WARN);
+    logger.setLevel(level);
     appender.start();
     logger.addAppender(appender);
   }

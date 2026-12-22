@@ -146,8 +146,14 @@ public class LeadsManagementRest implements ResourceContainer {
                      .entity("Access forbidden to the add lead rest service, Security Token not defined")
                      .build();
     }
-    if (StringUtils.isEmpty(captureToken) || !captureToken.equals(headerToken)) {
-      LOG.warn("Access forbidden to the add lead rest service, wrong token: {}", headerToken);
+    if (StringUtils.isEmpty(captureToken)) {
+      LOG.warn("Access forbidden to the add lead rest service, no capture token is configured");
+      return Response.status(Response.Status.FORBIDDEN)
+                     .entity("Access forbidden to the add lead rest service, wrong token")
+                     .build();
+    }
+    if (!captureToken.equals(headerToken)) {
+      LOG.warn("Access forbidden to the add lead rest service, wrong token");
       return Response.status(Response.Status.FORBIDDEN)
                      .entity("Access forbidden to the add lead rest service, wrong token")
                      .build();
@@ -554,17 +560,18 @@ public class LeadsManagementRest implements ResourceContainer {
   @RolesAllowed("administrators")
   @Path("leads/import")
   public Response importLeads(@Context UriInfo uriInfo, List<FormInfo> leads) throws Exception {
-    LeadCaptureSettings settings = leadCaptureSettingsService.getSettings();
-    if (!leadCaptureSettingsService.getSettings().isCaptureEnabled()) {
-      LOG.warn("Leads capture not enabled ");
-      return Response.status(Response.Status.NOT_MODIFIED).build();
-    }
-
-    if (leads == null) {
-      LOG.warn("Leads not imported, leads is null");
-      return Response.status(Response.Status.BAD_REQUEST).entity("Lead is null").build();
-    }
+    LeadCaptureSettings settings = null;
     try {
+      settings = leadCaptureSettingsService.getSettings();
+      if (!settings.isCaptureEnabled()) {
+        LOG.warn("Leads capture not enabled ");
+        return Response.status(Response.Status.NOT_MODIFIED).build();
+      }
+
+      if (leads == null) {
+        LOG.warn("Leads not imported, leads is null");
+        return Response.status(Response.Status.BAD_REQUEST).entity("Lead is null").build();
+      }
       for (FormInfo lead : leads) {
         if (lead.getLead() == null || StringUtils.isEmpty(lead.getLead().getMail())) {
           LOG.warn("Lead not captured, mail needed");
@@ -585,9 +592,11 @@ public class LeadsManagementRest implements ResourceContainer {
       return Response.status(Response.Status.OK).entity("leads imported").build();
     } catch (Exception e) {
       LOG.error("An error occured when trying to import leads", e);
-      return Response.status(Response.Status.INTERNAL_SERVER_ERROR)
-                     .header("Access-Control-Allow-Origin", settings.getAllowedCaptureSourceDomain())
-                     .build();
+      Response.ResponseBuilder response = Response.status(Response.Status.INTERNAL_SERVER_ERROR);
+      if (settings != null) {
+        response.header("Access-Control-Allow-Origin", settings.getAllowedCaptureSourceDomain());
+      }
+      return response.build();
     }
   }
 
