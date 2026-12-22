@@ -1,9 +1,11 @@
 package org.exoplatform.leadcapture;
 
 import java.io.ByteArrayInputStream;
+import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
 
 import org.apache.commons.lang3.StringEscapeUtils;
@@ -44,7 +46,6 @@ import org.exoplatform.task.dto.ProjectDto;
 import org.exoplatform.task.service.ProjectService;
 import org.exoplatform.task.util.ProjectUtil;
 import org.exoplatform.ws.frameworks.json.JsonGenerator;
-import org.exoplatform.ws.frameworks.json.JsonParser;
 import org.exoplatform.ws.frameworks.json.impl.*;
 
 public class Utils {
@@ -76,17 +77,9 @@ public class Utils {
 
   public static final String           TASK_DATE_FORMAT                     = "yyyy-MM-dd";
 
-  public static final String           QUERY_DATE_FORMAT                     = "yyyy-MM-dd HH:mm:ss";
-
   public static final String           EMPTY_STR                            = "";
 
   public static final String           ACTIVE_FILTER                         = "active";
-
-  public static final SimpleDateFormat formatter                            = new SimpleDateFormat(DATE_FORMAT);
-
-  public static final SimpleDateFormat taskFormatter                        = new SimpleDateFormat(TASK_DATE_FORMAT);
-
-  public static final SimpleDateFormat quryDateFormatter                        = new SimpleDateFormat(QUERY_DATE_FORMAT);
 
   public static final String           LEAD_CAPTURE_SCOPE_NAME              = "ADDONS_LEAD_CAPTURE_SCOPE";
 
@@ -204,9 +197,23 @@ public class Utils {
 
   public static final String           WHITE_PAPER                          = "white-paper";
 
-  public static final JsonParser       JSON_PARSER                          = new JsonParserImpl();
-
   public static final JsonGenerator    JSON_GENERATOR                       = new JsonGeneratorImpl();
+
+  public static String formatDate(Date date) {
+    return new SimpleDateFormat(DATE_FORMAT).format(date);
+  }
+
+  public static String formatDate(long time) {
+    return formatDate(new Date(time));
+  }
+
+  public static String formatTaskDate(Date date) {
+    return new SimpleDateFormat(TASK_DATE_FORMAT).format(date);
+  }
+
+  public static Date parseTaskDate(String date) throws ParseException {
+    return new SimpleDateFormat(TASK_DATE_FORMAT).parse(date);
+  }
 
   public static JSONObject toResponseJson(ResponseEntity responseEntity) {
     JSONObject responseJson = new JSONObject();
@@ -215,7 +222,7 @@ public class Utils {
         responseJson.put(field.getName(), field.getValue());
       }
       responseJson.put("id", responseEntity.getId());
-      responseJson.put(CREATION_DATE_FIELD_NAME, formatter.format(responseEntity.getCreatedDate()));
+      responseJson.put(CREATION_DATE_FIELD_NAME, formatDate(responseEntity.getCreatedDate()));
     } catch (JSONException e) {
       LOG.error("Cannot convert response {} to json", responseEntity.getId(), e);
     }
@@ -386,7 +393,7 @@ public class Utils {
       commentJson.put("comment", comment.getComment());
       commentJson.put("author", author);
       commentJson.put("authorName", authorName);
-      commentJson.put(CREATION_DATE_FIELD_NAME, formatter.format(comment.getCreatedTime()));
+      commentJson.put(CREATION_DATE_FIELD_NAME, formatDate(comment.getCreatedTime()));
       return commentJson;
     } catch (Exception e) {
       LOG.error("Cannot convert comment {} to json", comment.getId(), e);
@@ -408,7 +415,7 @@ public class Utils {
         return null;
       }
       JsonDefaultHandler jsonDefaultHandler = new JsonDefaultHandler();
-      JSON_PARSER.parse(new ByteArrayInputStream(value.getBytes()), jsonDefaultHandler);
+      new JsonParserImpl().parse(new ByteArrayInputStream(value.getBytes()), jsonDefaultHandler);
       return ObjectBuilder.createObject(resultClass, jsonDefaultHandler.getJsonObject());
     } catch (JsonException e) {
       throw new IllegalStateException("Error creating object from string : " + value, e);

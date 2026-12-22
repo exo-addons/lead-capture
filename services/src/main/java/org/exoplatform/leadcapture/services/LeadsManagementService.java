@@ -372,18 +372,18 @@ public class LeadsManagementService {
               try {
                 TaskDto task = taskService.getTask(leadDTO.getTaskId());
                 List<ChangeLogEntry> logs = taskService.getTaskLogs(leadDTO.getTaskId(),0,-1);
-                leadDTO.setOpenedDate(formatter.format(task.getCreatedTime()));
+                leadDTO.setOpenedDate(formatDate(task.getCreatedTime()));
                 for (ChangeLogEntry log : logs) {
                   if (log.getActionName().equals("edit_status")) {
                     switch (log.getTarget()) {
                     case "Qualified":
-                      leadDTO.setQualifiedDate(formatter.format(log.getCreatedTime()));
+                      leadDTO.setQualifiedDate(formatDate(log.getCreatedTime()));
                       break;
                     case "Accepted":
-                      leadDTO.setAcceptedDate(formatter.format(log.getCreatedTime()));
+                      leadDTO.setAcceptedDate(formatDate(log.getCreatedTime()));
                       break;
                     case "Recycled":
-                      leadDTO.setRecycledDate(formatter.format(log.getCreatedTime()));
+                      leadDTO.setRecycledDate(formatDate(log.getCreatedTime()));
                       break;
                     }
                   }
@@ -446,7 +446,7 @@ public class LeadsManagementService {
           obj.put("form", "communityRegistration");
           obj.put("communityUserName", lead.getCommunityUserName());
           obj.put("communityRegistrationMethod", lead.getCommunityRegistrationMethod());
-          obj.put(CREATION_DATE_FIELD_NAME, formatter.format(lead.getCommunityRegistrationDate()));
+          obj.put(CREATION_DATE_FIELD_NAME, formatDate(lead.getCommunityRegistrationDate()));
           obj.put("time", lead.getCommunityRegistrationDate().getTime());
           JSONArray fields = new JSONArray();
           fields.put("communityUserName");
@@ -458,7 +458,7 @@ public class LeadsManagementService {
         if (lead.getBlogSubscription() != null && lead.getBlogSubscription().booleanValue()) {
           JSONObject obj = new JSONObject();
           obj.put("form", "blogRegistration");
-          obj.put(CREATION_DATE_FIELD_NAME, formatter.format(lead.getBlogSubscriptionDate()));
+          obj.put(CREATION_DATE_FIELD_NAME, formatDate(lead.getBlogSubscriptionDate()));
           obj.put("time", lead.getBlogSubscriptionDate().getTime());
           obj.put("fields", new JSONArray());
           responsesList.put(obj);
@@ -493,7 +493,7 @@ public class LeadsManagementService {
               } else {
                 obj.put("authorName", log.getAuthor());
               }
-              obj.put(CREATION_DATE_FIELD_NAME, formatter.format(log.getCreatedTime()));
+              obj.put(CREATION_DATE_FIELD_NAME, formatDate(log.getCreatedTime()));
               obj.put("time", log.getCreatedTime());
               obj.put("fields", new JSONArray());
               responsesList.put(obj);
@@ -809,11 +809,11 @@ public class LeadsManagementService {
     leadDTO.setPhone(leadEntity.getPhone());
     if (leadEntity.getCreatedDate() != null) {
       leadDTO.setCreatedDate(leadEntity.getCreatedDate());
-      leadDTO.setFormattedCreatedDate(formatter.format(leadEntity.getCreatedDate()));
+      leadDTO.setFormattedCreatedDate(formatDate(leadEntity.getCreatedDate()));
     }
     if (leadEntity.getUpdatedDate() != null) {
       leadDTO.setUpdatedDate(leadEntity.getUpdatedDate());
-      leadDTO.setFormattedUpdatedDate(formatter.format(leadEntity.getUpdatedDate()));
+      leadDTO.setFormattedUpdatedDate(formatDate(leadEntity.getUpdatedDate()));
     }
     leadDTO.setLanguage(leadEntity.getLanguage());
     leadDTO.setAssignee(leadEntity.getAssignee());
@@ -825,13 +825,13 @@ public class LeadsManagementService {
     leadDTO.setBlogSubscription(leadEntity.getBlogSubscription());
     leadDTO.setBlogSubscriptionDate(leadEntity.getBlogSubscriptionDate());
     if (leadEntity.getBlogSubscriptionDate() != null)
-      leadDTO.setFormattedBlogSubscriptionDate(formatter.format(leadEntity.getBlogSubscriptionDate()));
+      leadDTO.setFormattedBlogSubscriptionDate(formatDate(leadEntity.getBlogSubscriptionDate()));
     leadDTO.setCommunityUserName(leadEntity.getCommunityUserName());
     leadDTO.setCommunityRegistration(leadEntity.getCommunityRegistration());
     leadDTO.setCommunityRegistrationMethod(leadEntity.getCommunityRegistrationMethod());
     leadDTO.setCommunityRegistrationDate(leadEntity.getCommunityRegistrationDate());
     if (leadEntity.getCommunityRegistrationDate() != null)
-      leadDTO.setFormattedCommunityRegistrationDate(formatter.format(leadEntity.getCommunityRegistrationDate()));
+      leadDTO.setFormattedCommunityRegistrationDate(formatDate(leadEntity.getCommunityRegistrationDate()));
     leadDTO.setPersonSource(leadEntity.getPersonSource());
     leadDTO.setLandingPageInfo(leadEntity.getLandingPageInfo());
     leadDTO.setCaptureSourceInfo(leadEntity.getCaptureSourceInfo());
