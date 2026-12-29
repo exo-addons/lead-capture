@@ -67,6 +67,8 @@ public class SettingsMessagesContentTest {
 
   private static final String   TOKEN       = "QZXW-capture-token";
 
+  private static final String   MISPLACED   = "#";
+
   private static final String   MAIL_LIST   = "blocked-mail.example";
 
   private static final String   SENDER_MAIL = "sender@settings.example";
@@ -105,6 +107,14 @@ public class SettingsMessagesContentTest {
   @Test
   public void storedSettingsWithAMissingValueAreLoggedAsMalformed() throws Exception {
     assertEndpointsLogTheFailureOnly("{\"captureToken\":}");
+  }
+
+  /**
+   * The parser's message ends with the character found where the parse stopped
+   */
+  @Test
+  public void storedSettingsWithAMisplacedCharacterAreLoggedWithoutIt() throws Exception {
+    assertEndpointsLogTheFailureOnly("{\"captureToken\"" + MISPLACED + "\"value\"}");
   }
 
   @Test
@@ -197,6 +207,7 @@ public class SettingsMessagesContentTest {
     // The first characters of the token are enough to tell that it is quoted
     assertFalse(text, text.contains(TOKEN.substring(0, 4)));
     assertFalse(text, text.contains(MAIL_LIST));
+    assertFalse(text, text.contains(MISPLACED));
     assertFalse(text, text.contains(SENDER_MAIL));
   }
 

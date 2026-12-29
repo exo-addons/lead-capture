@@ -417,11 +417,9 @@ public class Utils {
       JsonDefaultHandler jsonDefaultHandler = new JsonDefaultHandler();
       new JsonParserImpl().parse(new ByteArrayInputStream(value.getBytes()), jsonDefaultHandler);
       return ObjectBuilder.createObject(resultClass, jsonDefaultHandler.getJsonObject());
-    } catch (JsonException e) {
-      throw new IllegalStateException("Error reading an object of class " + resultClass.getName() + " from JSON", e);
-    } catch (NumberFormatException | IndexOutOfBoundsException e) {
-      // Thrown unwrapped by the parser on a malformed value. Its message may quote
-      // the parsed text, so it is not chained.
+    } catch (JsonException | NumberFormatException | IndexOutOfBoundsException e) {
+      // The last two are thrown unwrapped by the parser on a malformed value. The
+      // message of each may quote the parsed text, so none is chained.
       throw new IllegalStateException("Error reading an object of class " + resultClass.getName()
           + " from JSON: malformed value");
     }
