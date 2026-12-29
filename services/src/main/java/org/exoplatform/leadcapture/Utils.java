@@ -405,7 +405,7 @@ public class Utils {
     try {
       return JSON_GENERATOR.createJsonObject(object).toString();
     } catch (JsonException e) {
-      throw new IllegalStateException("Error parsing object to string " + object, e);
+      throw new IllegalStateException("Error writing an object of class " + object.getClass().getName() + " as JSON", e);
     }
   }
 
@@ -417,8 +417,11 @@ public class Utils {
       JsonDefaultHandler jsonDefaultHandler = new JsonDefaultHandler();
       new JsonParserImpl().parse(new ByteArrayInputStream(value.getBytes()), jsonDefaultHandler);
       return ObjectBuilder.createObject(resultClass, jsonDefaultHandler.getJsonObject());
-    } catch (JsonException e) {
-      throw new IllegalStateException("Error creating object from string : " + value, e);
+    } catch (JsonException | NumberFormatException | IndexOutOfBoundsException e) {
+      // The last two are thrown unwrapped by the parser on a malformed value. The
+      // message of each may quote the parsed text, so none is chained.
+      throw new IllegalStateException("Error reading an object of class " + resultClass.getName()
+          + " from JSON: malformed value");
     }
   }
 

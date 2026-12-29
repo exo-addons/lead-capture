@@ -3,6 +3,7 @@ package org.exoplatform.leadcapture.dto;
 import java.io.Serializable;
 
 import lombok.Data;
+import lombok.ToString;
 
 @Data
 public class LeadCaptureSettings implements Serializable {
@@ -27,6 +28,7 @@ public class LeadCaptureSettings implements Serializable {
 
   private String            allowedCaptureSourceDomain = null;
 
+  @ToString.Exclude
   private String            captureToken               = null;
 
   private String            resourcesIdentifier        = null;
