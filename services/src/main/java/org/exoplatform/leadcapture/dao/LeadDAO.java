@@ -198,7 +198,7 @@ public class LeadDAO extends GenericDAOJPAImpl<LeadEntity, Long> {
 
     if (StringUtils.isNotEmpty(from)) {
       try {
-        parameters.put("fromDate", taskFormatter.parse(from));
+        parameters.put("fromDate", parseTaskDate(from));
         where.append(" lead.createdDate >= :fromDate");
         where.append(" and ");
       } catch (Exception e) {
@@ -207,7 +207,7 @@ public class LeadDAO extends GenericDAOJPAImpl<LeadEntity, Long> {
     }
     if (StringUtils.isNotEmpty(to)) {
       try {
-        Date toDate = taskFormatter.parse(to);
+        Date toDate = parseTaskDate(to);
         Calendar cal = Calendar.getInstance();
         cal.setTime(toDate);
         cal.set(Calendar.MINUTE, 59);
